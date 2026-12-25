@@ -1,0 +1,80 @@
+<?php
+
+/*
+ * Some license.
+ */
+
+namespace Acme;
+
+use Acme\Internal\Data;
+
+/**
+ * Somebody.
+ *
+ * This class is generated from a JSON Schema, do not edit it.
+ */
+final class Person implements \JsonSerializable
+{
+    public function __construct(
+        public readonly string $name,
+        public readonly ?int $age = null,
+        public readonly ?float $height = null,
+        /**
+         * @var list<string>|null
+         */
+        public readonly ?array $tags = null,
+        /**
+         * @var array<string, mixed>|null
+         */
+        public readonly ?array $meta = null,
+    ) {
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    public static function fromArray(array $data): self
+    {
+        return new self(
+            name: Data::string($data['name'] ?? null, 'name', 'Person data'),
+            age: isset($data['age']) ? Data::int($data['age'], 'age', 'Person data') : null,
+            height: isset($data['height']) ? Data::float($data['height'], 'height', 'Person data') : null,
+            tags: isset($data['tags']) ? array_map(static fn (mixed $item): string => Data::string($item, 'tags[]', 'Person data'), Data::list($data['tags'], 'tags', 'Person data')) : null,
+            meta: isset($data['_meta']) ? Data::map($data['_meta'], '_meta', 'Person data') : null,
+        );
+    }
+
+    /**
+     * @return array{
+     *     name: string,
+     *     age?: int,
+     *     height?: float,
+     *     tags?: list<string>,
+     *     _meta?: array<string, mixed>|\stdClass,
+     * }
+     */
+    public function jsonSerialize(): array
+    {
+        $data = [
+            'name' => $this->name,
+        ];
+
+        if (null !== $this->age) {
+            $data['age'] = $this->age;
+        }
+
+        if (null !== $this->height) {
+            $data['height'] = $this->height;
+        }
+
+        if (null !== $this->tags) {
+            $data['tags'] = array_values($this->tags);
+        }
+
+        if (null !== $this->meta) {
+            $data['_meta'] = Data::object($this->meta);
+        }
+
+        return $data;
+    }
+}

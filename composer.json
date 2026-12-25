@@ -1,0 +1,22 @@
+{
+    "name": "hertel/json-schema-to-php",
+    "description": "Generate immutable PHP classes and enums from JSON Schema, a PHP port of json-schema-to-typescript",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["json-schema", "code-generator", "dto", "dev"],
+    "authors": [{"name": "Christopher Hertel"}],
+    "require": {
+        "php": "^8.2",
+        "ext-json": "*",
+        "symfony/console": "^5.4 || ^6.4 || ^7.3 || ^8.0"
+    },
+    "require-dev": {
+        "php-cs-fixer/shim": "^3.91",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^10.5 || ^11.5"
+    },
+    "autoload": {"psr-4": {"Hertel\\JsonSchemaToPhp\\": "src/"}},
+    "autoload-dev": {"psr-4": {"Hertel\\JsonSchemaToPhp\\Tests\\": "tests/"}},
+    "bin": ["bin/json2php"],
+    "config": {"sort-packages": true}
+}

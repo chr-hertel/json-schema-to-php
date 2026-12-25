@@ -1,0 +1,20 @@
+#!/usr/bin/env php
+<?php
+
+use Hertel\JsonSchemaToPhp\Console\DiffCommand;
+use Hertel\JsonSchemaToPhp\Console\GenerateCommand;
+use Symfony\Component\Console\Application;
+
+foreach ([$GLOBALS['_composer_autoload_path'] ?? '', __DIR__.'/../vendor/autoload.php'] as $autoload) {
+    if (is_file($autoload)) {
+        require_once $autoload;
+        break;
+    }
+}
+
+$application = new Application('json2php');
+foreach ([new GenerateCommand(), new DiffCommand()] as $command) {
+    // Symfony 8 has no add() anymore, Symfony 6 no addCommand() yet
+    method_exists($application, 'addCommand') ? $application->addCommand($command) : $application->add($command);
+}
+$application->run();
