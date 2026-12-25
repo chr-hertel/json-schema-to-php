@@ -61,14 +61,40 @@ final class ConsoleTest extends CompilerTestCase
         $this->assertStringEqualsFile($output.'/Other.php', '<?php // hand-written');
     }
 
+    public function testOrderStaysWhenTheSchemaIsSortedDifferently(): void
+    {
+        $string = ['type' => 'string'];
+        $item = static fn (array $names): array => ['Item' => ['type' => 'object', 'properties' => array_fill_keys($names, $string)], 'Mode' => ['type' => 'string', 'enum' => $names]];
+        $tester = new CommandTester(new GenerateCommand());
+        $run = fn (array $names): int => $tester->execute(['schema' => [$this->schema($item($names))], '--namespace' => 'Acme', '--output' => $this->path('src')]);
+
+        $this->assertSame(0, $run(['name', 'address']));
+        $this->assertSame(0, $run(['address', 'city', 'name']));
+
+        $this->assertMatchesRegularExpression('/\$name.*\$address.*\$city/s', (string) preg_replace('/^.*__construct/s', '', (string) file_get_contents($this->path('src/Item.php'))));
+        $this->assertMatchesRegularExpression('/Name.*Address.*City/s', (string) file_get_contents($this->path('src/Mode.php')));
+        $this->assertStringContainsString('"Item.php": ["name", "address", "city"]', (string) file_get_contents($this->path('src/.json2php.json')));
+    }
+
+    public function testListOfFilesFromVersion01(): void
+    {
+        $tester = new CommandTester(new GenerateCommand());
+        mkdir($this->path('src'));
+        file_put_contents($this->path('src/.json2php.json'), '["Gone.php"]');
+        file_put_contents($this->path('src/Gone.php'), '');
+
+        $this->assertSame(0, $tester->execute(['schema' => [$this->schema(['Item' => ['type' => 'object', 'properties' => ['a' => []]]])], '--namespace' => 'Acme', '--output' => $this->path('src')]));
+        $this->assertFileDoesNotExist($this->path('src/Gone.php'));
+    }
+
     public function testEntriesOfTheConfigHaveToMatch(): void
     {
         $string = ['type' => 'string'];
         $schema = $this->schema(['Item' => ['type' => 'object', 'properties' => ['a' => $string, 'b' => $string]]]);
         file_put_contents($this->path('config.php'), <<<'PHP'
             <?php
-            use Hertel\JsonSchemaToPhp\Config\{ClassOptions, Config};
-            return new Config('Acme', exclude: ['Gone', 'Ite*'], classes: ['Item' => new ClassOptions(order: ['a', 'typo']), 'Lost' => new ClassOptions()]);
+            use Hertel\JsonSchemaToPhp\Config\{ClassOptions, Config, PropertyOptions};
+            return new Config('Acme', exclude: ['Gone', 'Ite*'], classes: ['Item' => new ClassOptions(properties: ['typo' => new PropertyOptions()]), 'Lost' => new ClassOptions()]);
             PHP);
         $tester = new CommandTester(new GenerateCommand());
 

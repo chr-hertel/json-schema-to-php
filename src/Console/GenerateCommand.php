@@ -49,15 +49,15 @@ final class GenerateCommand extends Command
         $paths = $input->getArgument('schema');
 
         try {
+            $writer = new Writer(rtrim($directory, '/'));
             $config = \is_string($configFile) ? SchemaFiles::config($configFile) : new Config(trim((string) $namespace, '\\'));
-            $files = (new Compiler($config))->compile(SchemaFiles::resolve($paths));
+            $files = (new Compiler($config))->compile(SchemaFiles::resolve($paths), $writer->order());
         } catch (ExceptionInterface $e) {
             $io->error($e->getMessage());
 
             return self::FAILURE;
         }
 
-        $writer = new Writer(rtrim($directory, '/'));
         if ($input->getOption('check')) {
             $outdated = $writer->outdated($files);
             if ([] !== $outdated) {

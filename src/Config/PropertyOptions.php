@@ -14,7 +14,7 @@ final class PropertyOptions
      * @param bool|null                          $required    overrules the schema
      * @param string|null                        $normalize   static method, usually of a trait, the constructor passes the value through
      * @param string|null                        $hydrate     static method, usually of a trait, that turns the raw value into the argument
-     * @param string|null                        $deprecated  text of the `@deprecated` tag
+     * @param string|null                        $description text that follows the one of the schema
      */
     public function __construct(
         public readonly ?string $name = null,
@@ -24,7 +24,7 @@ final class PropertyOptions
         public readonly bool $omitDefault = false,
         public readonly ?string $normalize = null,
         public readonly ?string $hydrate = null,
-        public readonly ?string $deprecated = null,
+        public readonly ?string $description = null,
     ) {
     }
 }

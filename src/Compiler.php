@@ -29,13 +29,14 @@ final class Compiler
 
     /**
      * @param string|non-empty-array<string, string> $schemas path of the schema, or the paths of its revisions by name, from the oldest to the newest
+     * @param array<string, list<string|int>>        $order   the order of the last run, by file, which this one keeps
      *
      * @return list<File>
      */
-    public function compile(string|array $schemas): array
+    public function compile(string|array $schemas, array $order = []): array
     {
         $document = $this->merge($schemas);
-        $model = $this->build($document, $schemas);
+        $model = $this->build($document, $schemas, $order);
         (new ConfigChecker($this->config))->check($model, $document, $this->names);
 
         return (new Generator($this->config))->generate($model);
@@ -79,12 +80,13 @@ final class Compiler
 
     /**
      * @param string|non-empty-array<string, string> $schemas
+     * @param array<string, list<string|int>>        $order
      */
-    private function build(Document $document, string|array $schemas): Model
+    private function build(Document $document, string|array $schemas, array $order = []): Model
     {
         $revisions = \is_string($schemas) ? [] : array_map(strval(...), array_keys($schemas));
 
-        return (new ModelBuilder($this->config))->build($document, $revisions);
+        return (new ModelBuilder($this->config, $order))->build($document, $revisions);
     }
 
     private function rename(Document $document): Document

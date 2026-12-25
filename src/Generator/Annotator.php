@@ -31,12 +31,20 @@ final class Annotator
     public function describe(Definition $definition, array $tags = []): string
     {
         return $this->annotate(
-            [$definition->description, $this->config->note],
+            [$definition->description, $definition->options->description ?? '', $this->config->note],
             $definition->revisions,
             $this->revisions,
-            $definition->deprecated ? $definition->options->deprecated ?? '' : $definition->options->deprecated,
+            $this->config->deprecation($definition->key) ?? ($definition->deprecated ? '' : null),
             $definition->options->internal ? ['@internal', ...$tags] : $tags,
         );
+    }
+
+    /**
+     * The doc block of an enum case, which a schema has no description for.
+     */
+    public function describeCase(Definition $definition, string|int $value): string
+    {
+        return $this->docBlock->render($definition->options->properties[$value]->description ?? '', []);
     }
 
     /**
@@ -46,13 +54,11 @@ final class Annotator
      */
     public function describeProperty(Definition $definition, Property $property, array $tags): string
     {
-        $deprecated = $definition->propertyOptions($property)->deprecated;
-
         return $this->annotate(
-            [$property->description],
+            [$property->description, $definition->propertyOptions($property)->description ?? ''],
             $property->revisions,
             [] === $definition->revisions ? $this->revisions : $definition->revisions,
-            $property->deprecated ? $deprecated ?? '' : $deprecated,
+            $this->config->deprecation($definition->key.'.'.$property->name) ?? ($property->deprecated ? '' : null),
             $tags,
         );
     }

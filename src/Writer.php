@@ -9,7 +9,8 @@ use Hertel\JsonSchemaToPhp\Generator\File;
  * Keeps the files in a directory the same as the generated ones.
  *
  * A list of the generated files is kept next to them. Only files on this list are ever replaced or removed, so the
- * directory can also hold files of somebody else.
+ * directory can also hold files of somebody else. The list also has the order of constructor parameters and enum cases,
+ * which a schema does not promise to keep.
  *
  * @internal
  */
@@ -77,17 +78,37 @@ final class Writer
     }
 
     /**
+     * The order of constructor parameters and enum cases the last run ended with, by file.
+     *
+     * @return array<string, list<string|int>>
+     */
+    public function order(): array
+    {
+        $path = $this->directory.'/'.self::MANIFEST;
+        $manifest = is_file($path) ? json_decode((string) file_get_contents($path), true) : [];
+        if (!\is_array($manifest)) {
+            throw new ConfigurationException(\sprintf('"%s" is not valid JSON.', $path));
+        }
+
+        // up to version 0.1 it was only a list of the files
+        $manifest = array_is_list($manifest) ? array_fill_keys(array_filter($manifest, \is_string(...)), []) : $manifest;
+
+        $order = [];
+        foreach ($manifest as $file => $names) {
+            if (str_ends_with((string) $file, '.php') && !str_contains((string) $file, '..')) {
+                $order[(string) $file] = array_values(array_filter((array) $names, static fn (mixed $name): bool => \is_string($name) || \is_int($name)));
+            }
+        }
+
+        return $order;
+    }
+
+    /**
      * @return list<string> paths of the files the last run generated
      */
     private function manifest(): array
     {
-        $path = $this->directory.'/'.self::MANIFEST;
-        $paths = is_file($path) ? json_decode((string) file_get_contents($path), true) : [];
-        if (!\is_array($paths)) {
-            throw new ConfigurationException(\sprintf('"%s" is not a list of files.', $path));
-        }
-
-        return array_values(array_filter($paths, static fn (mixed $path): bool => \is_string($path) && str_ends_with($path, '.php') && !str_contains($path, '..')));
+        return array_keys($this->order());
     }
 
     /**
@@ -95,10 +116,19 @@ final class Writer
      */
     private function encode(array $files): string
     {
-        $paths = array_map(static fn (File $file): string => $file->path, $files);
-        sort($paths);
+        $lines = [];
+        foreach ($files as $file) {
+            $names = array_map(self::json(...), $file->order);
+            $lines[$file->path] = \sprintf('    %s: [%s]', self::json($file->path), implode(', ', $names));
+        }
+        ksort($lines);
 
-        return json_encode($paths, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES)."\n";
+        return "{\n".implode(",\n", $lines)."\n}\n";
+    }
+
+    private static function json(string|int $value): string
+    {
+        return json_encode($value, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE);
     }
 
     private function put(string $path, string $content): void

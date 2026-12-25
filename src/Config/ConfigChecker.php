@@ -48,6 +48,7 @@ final class ConfigChecker
             'nonEmpty' => $this->config->nonEmpty,
             'lenient' => $this->config->lenient,
             'final' => $this->config->final ?? [],
+            'deprecated' => array_merge(...array_values($this->config->deprecated)),
             'renames' => array_keys($this->config->renames),
             'classes' => array_keys($this->config->classes),
         ] as $option => $patterns) {
@@ -76,14 +77,10 @@ final class ConfigChecker
     {
         $members = $definition->type instanceof EnumType ? $definition->type->values : array_map(strval(...), array_keys($definition->properties()));
 
-        $unknown = [];
-        foreach (['order' => $definition->options->order, 'properties' => array_keys($definition->options->properties)] as $option => $names) {
-            foreach (array_diff($names, $members) as $name) {
-                $unknown[] = \sprintf('classes: "%s", %s: "%s"', $definition->key, $option, $name);
-            }
-        }
-
-        return $unknown;
+        return array_values(array_map(
+            static fn (string|int $name): string => \sprintf('classes: "%s", properties: "%s"', $definition->key, $name),
+            array_diff(array_keys($definition->options->properties), $members),
+        ));
     }
 
     /**

@@ -38,8 +38,12 @@ final class ModelBuilder
     /** @var array<string, list<string>> */
     private array $referrers = [];
 
+    /**
+     * @param array<string, list<string|int>> $order properties and enum values in the order they had before, by file
+     */
     public function __construct(
         private readonly Config $config,
+        private readonly array $order = [],
     ) {
     }
 
@@ -101,9 +105,11 @@ final class ModelBuilder
     {
         $annotations = \is_array($schema) ? array_filter($schema, static fn (string $keyword): bool => str_starts_with($keyword, 'x-'), \ARRAY_FILTER_USE_KEY) : [];
 
+        $class = $this->config->className($key, self::toPascalCase($key));
+
         $this->definitions[$key] = new Definition(
             $key,
-            $this->config->className($key, self::toPascalCase($key)),
+            $class,
             match (true) {
                 $type instanceof EnumType => Kind::Enum,
                 $type instanceof UnionType => Kind::Union,
@@ -120,7 +126,22 @@ final class ModelBuilder
             \is_array($schema) && true === ($schema['deprecated'] ?? false),
             $annotations[Merger::REVISIONS] ?? [],
             array_diff_key($annotations, [Merger::REVISIONS => 1]),
+            $this->traits($class, $this->config->classOptions($key)->traits),
+            $this->order[$this->config->path($class)] ?? [],
         );
+    }
+
+    /**
+     * @param class-string       $class
+     * @param list<class-string> $traits
+     *
+     * @return list<class-string>
+     */
+    private function traits(string $class, array $traits): array
+    {
+        $trait = $this->config->namespace.'\\Behavior'.substr($class, (int) strrpos($class, '\\')).'Behavior';
+
+        return trait_exists($trait) ? array_values(array_unique([$trait, ...$traits])) : $traits;
     }
 
     private function hoist(ObjectType $object, string $key): ObjectType

@@ -19,6 +19,8 @@ final class Definition
      * @param class-string         $class
      * @param list<string>         $revisions
      * @param array<string, mixed> $annotations the `x-*` keywords of the schema
+     * @param list<class-string>   $traits
+     * @param list<string|int>     $order       JSON names of properties, or values of an enum, that come first
      */
     public function __construct(
         public readonly string $key,
@@ -30,6 +32,8 @@ final class Definition
         public readonly bool $deprecated = false,
         public readonly array $revisions = [],
         public readonly array $annotations = [],
+        public readonly array $traits = [],
+        public readonly array $order = [],
     ) {
     }
 

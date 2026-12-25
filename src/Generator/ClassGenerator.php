@@ -50,7 +50,7 @@ final class ClassGenerator
 
         $code = new ClassCode($this->imports, $definition->shortName(), $this->config->isFinal($definition->key));
         $code->docBlock = $this->annotator->describe($definition, $code->isFinal ? [] : ['@final']);
-        $code->traits = array_map($this->imports->name(...), $definition->options->traits);
+        $code->traits = array_map($this->imports->name(...), $definition->traits);
 
         $unions = $this->model->unionsOf($definition);
         $code->implements = array_map($this->imports->name(...), [
@@ -197,7 +197,7 @@ final class ClassGenerator
     }
 
     /**
-     * The properties that are parameters of the constructor: required ones first, unless the configured order has an
+     * The properties that are parameters of the constructor: required ones first, unless the known order has an
      * optional one before them.
      *
      * @return list<Property>
@@ -205,13 +205,13 @@ final class ClassGenerator
     public function parameters(Definition $definition): array
     {
         $properties = array_filter($definition->properties(), static fn (Property $property): bool => !$property->type instanceof LiteralType);
-        $pinned = array_filter(array_map(static fn (string $name): ?Property => $properties[$name] ?? null, $definition->options->order));
+        $pinned = array_filter(array_map(static fn (string|int $name): ?Property => $properties[$name] ?? null, $definition->order));
         while ([] !== $pinned && !end($pinned)->required) {
             array_pop($pinned);
         }
 
         /** @var array<string, Property> $properties */
-        $properties = [...array_intersect_key(array_flip($definition->options->order), $properties), ...$properties];
+        $properties = [...array_intersect_key(array_flip($definition->order), $properties), ...$properties];
         $isPinned = static fn (Property $property): bool => \in_array($property, $pinned, true);
         $rest = array_filter($properties, static fn (Property $property): bool => !$isPinned($property));
 
@@ -287,8 +287,8 @@ final class ClassGenerator
             $code->parameters[] = $this->annotator->docBlock->render('Any other property.', ['@var array<string, '.$this->types->doc($additional).'>']).'public readonly array $additionalProperties = [],';
         }
 
-        if (null !== $definition->options->validate) {
-            $code->constructorBody[] = \sprintf('$this->%s();', $definition->options->validate);
+        if ([] !== array_filter($definition->traits, static fn (string $trait): bool => method_exists($trait, 'validate'))) {
+            $code->constructorBody[] = '$this->validate();';
         }
     }
 

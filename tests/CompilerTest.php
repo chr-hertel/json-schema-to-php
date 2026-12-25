@@ -207,11 +207,12 @@ final class CompilerTest extends CompilerTestCase
 
     public function testOrderCanPutAnOptionalParameterFirst(): void
     {
-        $classes = $this->load(['Text' => [
+        $files = (new Compiler(new Config($namespace = self::uniqueNamespace())))->compile($this->schema(['Text' => [
             'type' => 'object',
             'properties' => ['uri' => ['type' => 'string'], 'text' => ['type' => 'string'], 'mimeType' => ['type' => 'string'], 'title' => ['type' => 'string'], 'size' => ['type' => 'integer']],
             'required' => ['uri', 'text', 'size'],
-        ]], new Config(self::uniqueNamespace(), classes: ['Text' => new ClassOptions(order: ['uri', 'mimeType', 'text', 'title'])]));
+        ]]), ['Text.php' => ['uri', 'mimeType', 'text', 'gone', 'title']]);
+        $classes = new Classes($namespace, array_column($files, 'content', 'path'));
 
         $parameters = (new \ReflectionClass($classes->name('Text')))->getConstructor()?->getParameters() ?? [];
 
@@ -227,7 +228,6 @@ final class CompilerTest extends CompilerTestCase
             properties: ['name' => new PropertyOptions(normalize: 'trimName')],
             traits: [PersonBehavior::class],
             interfaces: [\Countable::class],
-            validate: 'validate',
         )]));
 
         $person = $classes->create('Person', ' Ada ');
@@ -269,6 +269,42 @@ final class CompilerTest extends CompilerTestCase
 
         $this->assertStringContainsString('@internal', (string) (new \ReflectionClass($classes->name('Pet')))->getDocComment());
         $this->assertStringNotContainsString('@internal', (string) (new \ReflectionClass($classes->name('Cat')))->getDocComment());
+    }
+
+    public function testDescriptionsFollowTheSchema(): void
+    {
+        $classes = $this->load(['Job' => ['type' => 'object', 'description' => 'A job.', 'properties' => [
+            'mode' => ['type' => 'string', 'enum' => ['auto', 'manual'], 'description' => 'How it starts.'],
+        ]]], new Config(self::uniqueNamespace(), classes: [
+            'Job' => new ClassOptions(description: 'Runs once.', properties: ['mode' => new PropertyOptions(description: 'Not checked.')]),
+            'Job.mode' => new ClassOptions(properties: ['auto' => new PropertyOptions(description: 'When idle.')]),
+        ]));
+
+        $job = new \ReflectionClass($classes->name('Job'));
+        $this->assertMatchesRegularExpression('/A job\.\s+\*\s+\* Runs once\./', (string) $job->getDocComment());
+        $this->assertMatchesRegularExpression('/How it starts\.\s+\*\s+\* Not checked\./', (string) $job->getProperty('mode')->getDocComment());
+
+        $mode = $classes->name('JobMode');
+        $this->assertStringContainsString('When idle.', (string) (new \ReflectionClassConstant($mode, 'Auto'))->getDocComment());
+        $this->assertFalse((new \ReflectionClassConstant($mode, 'Manual'))->getDocComment());
+    }
+
+    public function testUnknownEnumCaseInTheConfig(): void
+    {
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage('"gone"');
+
+        $this->load(['Mode' => ['type' => 'string', 'enum' => ['auto', 'manual']]], new Config(self::uniqueNamespace(), classes: ['Mode' => new ClassOptions(properties: ['gone' => new PropertyOptions(description: 'x')])]));
+    }
+
+    public function testTraitWithTheNameOfTheClass(): void
+    {
+        $namespace = self::uniqueNamespace();
+        eval('namespace '.$namespace.'\Behavior; trait JobBehavior { private function validate(): void { throw new \LogicException("checked"); } }');
+        $classes = $this->load(['Job' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string']]]], new Config($namespace));
+
+        $this->expectExceptionMessage('checked');
+        $classes->create('Job');
     }
 
     public function testNonEmptyStrings(): void

@@ -78,8 +78,12 @@ Commit the generated files, and let your CI fail if they are not up to date:
 $ vendor/bin/json2php generate person.json --namespace 'App\Model' --output src/Model --check
 ```
 
-The generator writes a list of its files to `.json2php.json` in the output directory. Commit it, too. Only files on this
-list are replaced or removed, so you can keep your own classes in the same directory.
+The generator writes a list of its files to `.json2php.json` in the output directory. Commit it, too:
+
+* Only files on this list are replaced or removed, so you can keep your own classes in the same directory.
+* It keeps the order of constructor parameters and enum cases. If the schema is sorted differently later, the code that
+  uses your classes still works. New ones come last, but a required parameter always comes before the optional ones at
+  the end. To change the order, edit the list and generate again.
 
 What the schema has becomes in PHP:
 
@@ -129,26 +133,33 @@ return new Config(
         'Resource' => new ClassOptions(
             // PHP has a pseudo type with the same name
             name: 'ResourceDefinition',
-            // keeps the order of the constructor parameters when the schema changes its order
-            order: ['uri', 'name', 'title'],
             properties: ['size' => new PropertyOptions(default: 0)],
-            // hand-written methods, and a method the constructor calls
-            traits: [ResourceBehavior::class],
-            validate: 'validate',
         ),
         // an inline type, by the path to it
         'Order.address' => new ClassOptions(name: 'Address'),
     ],
     namespaces: ['*Request' => 'Request'],
     exclude: ['Internal*'],
+    deprecated: ['use "Address" instead' => ['Location', 'Order.location']],
 );
 ```
+
+For hand-written methods, write a trait with the name of the class in the `Behavior` namespace: `App\Model\Tool` uses
+`App\Model\Behavior\ToolBehavior` if it exists. If a trait has a method `validate()`, the constructor calls it. Traits that
+several classes share go into the `traits` option.
 
 Generated classes are `final`. If you only want that for some of them, list these with `final: ['*Request']`. The others
 get a `@final` tag: extending them works, but static analysis reports it.
 
 An inline object without `properties` becomes a class, too, if `classes` has an entry with its path, e.g.
 `'Order.gift' => new ClassOptions(name: 'Gift', closed: true)`. Use this for objects that can get properties later.
+
+To say more than the schema does, use `description` for a class, a property or an enum case. The text follows the one of
+the schema:
+
+```php
+'Job.mode' => new ClassOptions(properties: ['auto' => new PropertyOptions(description: 'Starts when the server is idle.')]),
+```
 
 An entry that matches nothing in the schema is an error, e.g. after a definition was renamed.
 

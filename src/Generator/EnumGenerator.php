@@ -21,20 +21,34 @@ final class EnumGenerator
     {
         \assert($definition->type instanceof EnumType);
 
-        $values = $definition->type->values;
-        $values = array_unique([...array_intersect($definition->options->order, $values), ...$values]);
+        $values = $this->values($definition);
 
         $code = $this->annotator->describe($definition);
         $code .= \sprintf("enum %s: %s\n{\n", $definition->shortName(), \is_int($definition->type->values[0]) ? 'int' : 'string');
 
-        foreach ($definition->options->traits as $trait) {
+        foreach ($definition->traits as $trait) {
             $code .= \sprintf("    use %s;\n\n", $imports->name($trait));
         }
 
+        $cases = [];
+        $isDescribed = false;
         foreach ($values as $value) {
-            $code .= \sprintf("    case %s = %s;\n", Naming::enumCase($value), var_export($value, true));
+            $description = $this->annotator->describeCase($definition, $value);
+            $isDescribed = $isDescribed || '' !== $description;
+            $cases[] = ClassCode::indent($description.\sprintf("case %s = %s;\n", Naming::enumCase($value), var_export($value, true)));
         }
 
-        return $code."}\n";
+        return $code.implode($isDescribed ? "\n" : '', $cases)."}\n";
+    }
+
+    /**
+     * @return list<string|int>
+     */
+    public function values(Definition $definition): array
+    {
+        \assert($definition->type instanceof EnumType);
+        $values = $definition->type->values;
+
+        return array_values(array_unique([...array_intersect($definition->order, $values), ...$values]));
     }
 }

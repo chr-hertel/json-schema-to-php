@@ -2,6 +2,7 @@
 
 namespace Hertel\JsonSchemaToPhp\Generator;
 
+use Hertel\JsonSchemaToPhp\Ast\Property;
 use Hertel\JsonSchemaToPhp\Config\Config;
 use Hertel\JsonSchemaToPhp\Model\Definition;
 use Hertel\JsonSchemaToPhp\Model\Kind;
@@ -35,18 +36,21 @@ final class Generator
                 continue;
             }
 
+            $order = [];
             $imports = new Imports($definition->class);
             if (Kind::Object === $definition->kind) {
                 $code = $classes->generate($definition);
                 $imports = $code->imports;
                 $body = $code->print($annotator->docBlock);
+                $order = array_map(static fn (Property $property): string => $property->name, $classes->parameters($definition));
             } elseif (Kind::Enum === $definition->kind) {
                 $body = $enums->generate($definition, $imports);
+                $order = $enums->values($definition);
             } else {
                 $body = $this->generateInterface($model, $definition, $imports, $annotator);
             }
 
-            $files[$definition->class] = $this->file($definition->class, $imports, $body);
+            $files[$definition->class] = $this->file($definition->class, $imports, $body, $order);
         }
 
         /** @var class-string $support */
@@ -70,15 +74,17 @@ final class Generator
     }
 
     /**
-     * @param class-string $class
+     * @param class-string     $class
+     * @param list<string|int> $order
      */
-    private function file(string $class, Imports $imports, string $body): File
+    private function file(string $class, Imports $imports, string $body, array $order = []): File
     {
         $header = '' === $this->config->fileHeader ? '' : "/*\n".(string) preg_replace('/^ \* $/m', ' *', (string) preg_replace('/^/m', ' * ', $this->config->fileHeader))."\n */\n\n";
 
         return new File(
-            strtr(substr($class, \strlen($this->config->namespace) + 1), '\\', '/').'.php',
+            $this->config->path($class),
             "<?php\n\n".$header.'namespace '.substr($class, 0, (int) strrpos($class, '\\')).";\n\n".$imports->render().$body,
+            $order,
         );
     }
 }

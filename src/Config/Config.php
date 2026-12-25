@@ -21,6 +21,7 @@ final class Config
      * @param array<string, class-string>      $external     hand-written classes that take the place of a definition or inline type
      * @param list<string>                     $lenient      names or patterns of optional properties (`*.title`) that `fromArray()` ignores if the value does not fit, instead of throwing
      * @param list<string>                     $nonEmpty     names or patterns of required strings that `fromArray()` does not accept if they are empty
+     * @param array<string, list<string>>      $deprecated   names or patterns of definitions and properties, by the text of their `@deprecated` tag
      * @param list<string>|null                $final        names or patterns of definitions whose class is `final`, the others are only tagged `@final`; `null` for all
      * @param array<string, string>            $renames      older names of definitions, mapped to the current one
      * @param list<SchemaTransformerInterface> $transformers change the definitions of each revision before they are merged
@@ -54,6 +55,7 @@ final class Config
         public readonly array $lenient = [],
         public readonly array $nonEmpty = [],
         public readonly ?array $final = null,
+        public readonly array $deprecated = [],
     ) {
     }
 
@@ -65,6 +67,20 @@ final class Config
     public function isNonEmpty(string $key): bool
     {
         return null !== self::match(array_fill_keys($this->nonEmpty, true), $key);
+    }
+
+    /**
+     * The text of the `@deprecated` tag, or `null` if there is none.
+     */
+    public function deprecation(string $key): ?string
+    {
+        foreach ($this->deprecated as $text => $names) {
+            if (null !== self::match(array_fill_keys($names, true), $key)) {
+                return $text;
+            }
+        }
+
+        return null;
     }
 
     public function isFinal(string $key): bool
@@ -108,6 +124,16 @@ final class Config
         $class = $this->namespace.'\\'.$name;
 
         return $class;
+    }
+
+    /**
+     * The file of a class, relative to the directory of the target namespace.
+     *
+     * @param class-string $class
+     */
+    public function path(string $class): string
+    {
+        return strtr(substr($class, \strlen($this->namespace) + 1), '\\', '/').'.php';
     }
 
     /**
